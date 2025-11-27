@@ -2243,20 +2243,12 @@ export type TypedResponse<
 }
 
 type MergeTypedResponse<T> = T extends Promise<infer T2>
-  ? T2 extends TypedResponse
-    ? T2
-    : TypedResponse
-  : T extends TypedResponse
-  ? T
-  : TypedResponse
+  ? T2 extends TypedResponse ? T2 : TypedResponse
+  : T extends TypedResponse ? T : TypedResponse
 
 type MergeTypedResponseStrict<T> = T extends Promise<infer T2>
-  ? T2 extends TypedResponse
-    ? T2
-    : never
-  : T extends TypedResponse
-  ? T
-  : never
+  ? T2 extends TypedResponse ? T2 : never
+  : T extends TypedResponse ? T : never
 
 type MergeMiddlewareResponse<T> = MergeTypedResponseStrict<ExtractHandlerResponse<T>>
 
@@ -2337,18 +2329,29 @@ export type ExtractSchemaForStatusCode<T, Status extends number> = {
 }
 
 export type ExtractHandlerResponse<T> = T extends (c: any, next: any) => Promise<infer R>
-  ? Exclude<R, void> extends never
-    ? never // Only void in the type → filter out
-    : Exclude<R, void> extends Response | TypedResponse<any, any, any>
-    ? Exclude<R, void> // Return the response type without void
-    : never // Invalid response type → filter out
+  ? R extends void
+    ? never
+    : R extends Response | TypedResponse<any, any, any>
+    ? R
+    : R extends (Response | TypedResponse<any, any, any>) | void
+    ? R extends void
+      ? never
+      : R
+    : never
   : T extends (c: any, next: any) => infer R
   ? R extends Response | TypedResponse<any, any, any>
     ? R
     : never
   : never
 
-type ProcessHead<T> = IfAnyThenEmptyObject<T extends Env ? (Env extends T ? {} : T) : T>
+type ProcessHead<T> = 0 extends 1 & T
+  ? {}
+  : T extends Env
+  ? Env extends T
+    ? {}
+    : T
+  : T
+
 export type IntersectNonAnyTypes<T extends any[]> = T extends [infer Head, ...infer Rest]
   ? ProcessHead<Head> & IntersectNonAnyTypes<Rest>
   : {}
