@@ -2242,17 +2242,13 @@ export type TypedResponse<
   _format: F
 }
 
-// Helper to unwrap Promise types
-type UnwrapPromise<T> = T extends Promise<infer U> ? U : T
+type MergeTypedResponse<T> = T extends Promise<infer T2>
+  ? T2 extends TypedResponse ? T2 : TypedResponse
+  : T extends TypedResponse ? T : TypedResponse
 
-// Helper to check and return TypedResponse with fallback
-type CheckTypedResponse<T, Fallback> = T extends TypedResponse ? T : Fallback
-
-// Merge typed response with fallback to generic TypedResponse
-type MergeTypedResponse<T> = CheckTypedResponse<UnwrapPromise<T>, TypedResponse>
-
-// Strict version that returns never for non-TypedResponse
-type MergeTypedResponseStrict<T> = CheckTypedResponse<UnwrapPromise<T>, never>
+type MergeTypedResponseStrict<T> = T extends Promise<infer T2>
+  ? T2 extends TypedResponse ? T2 : never
+  : T extends TypedResponse ? T : never
 
 type MergeMiddlewareResponse<T> = MergeTypedResponseStrict<ExtractHandlerResponse<T>>
 
@@ -2332,26 +2328,30 @@ export type ExtractSchemaForStatusCode<T, Status extends number> = {
   }
 }
 
-// Helper type to validate response types
-type ValidResponse = Response | TypedResponse<any, any, any>
-
-// Extract valid response, filtering out invalid types
-type ExtractValidResponse<R> =
-  R extends never
+export type ExtractHandlerResponse<T> = T extends (c: any, next: any) => Promise<infer R>
+  ? R extends void
     ? never
-    : R extends ValidResponse
+    : R extends Response | TypedResponse<any, any, any>
+    ? R
+    : R extends (Response | TypedResponse<any, any, any>) | void
+    ? R extends void
+      ? never
+      : R
+    : never
+  : T extends (c: any, next: any) => infer R
+  ? R extends Response | TypedResponse<any, any, any>
     ? R
     : never
+  : never
 
-// Extract handler response type with optimized type checking
-export type ExtractHandlerResponse<T> =
-  T extends (c: any, next: any) => Promise<infer R>
-    ? ExtractValidResponse<Exclude<R, void>>
-    : T extends (c: any, next: any) => infer R
-    ? ExtractValidResponse<R>
-    : never
+type ProcessHead<T> = 0 extends 1 & T
+  ? {}
+  : T extends Env
+  ? Env extends T
+    ? {}
+    : T
+  : T
 
-type ProcessHead<T> = IfAnyThenEmptyObject<T extends Env ? (Env extends T ? {} : T) : T>
 export type IntersectNonAnyTypes<T extends any[]> = T extends [infer Head, ...infer Rest]
   ? ProcessHead<Head> & IntersectNonAnyTypes<Rest>
   : {}
